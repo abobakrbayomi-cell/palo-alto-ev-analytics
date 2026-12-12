@@ -1,0 +1,42 @@
+200 /api/overview OK
+200 / 3901 bytes
+200 /style.css 2695 bytes
+200 /app.js 6983 bytes
+200 /charts/0 18662 bytes
+200 /charts/1 30074 bytes
+200 /charts/2 35420 bytes
+200 /charts/3 26578 bytes
+200 /charts/4 32586 bytes
+200 /charts/5 16399 bytes
+200 /charts/6 30379 bytes
+200 /charts/7 52665 bytes
+200 /charts/8 100409 bytes
+200 /sample.csv 302 bytes
+200 /api/predict OK
+{'energy': 'tree', 'long_stay': 'logistic'} {'row': 1, 'notes': '', 'energy_kwh': 10.296, 'probability': 0.679946, 'long_stay': True}
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+200 /api/predict OK
+400 /api/predict Missing columns: latitude, longitude, plug_type, port_number, port_type, start_local, station
+400 /api/predict Use a valid California date and time, YYYY-MM-DD HH:MM (2000–2100).
+400 /api/predict Unknown energy model.
+400 /api/predict threshold must be between zero and one.
+400 /api/predict latitude must be between -90 and 90.
+200 /api/threshold OK
+0.35 {'tn': 3870, 'fp': 20701, 'fn': 1615, 'tp': 21507, 'precision': 0.5095479529946929, 'recall': 0.930153100942825}
+200 /api/threshold OK
+0.5 {'tn': 14174, 'fp': 10397, 'fn': 7755, 'tp': 15367, 'precision': 0.5964524142213942, 'recall': 0.6646051379638439}
+200 /api/threshold OK
+0.65 {'tn': 21810, 'fp': 2761, 'fn': 15829, 'tp': 7293, 'precision': 0.725382932166302, 'recall': 0.3154138915318744}
+200 /api/cluster OK
+{'cluster': 2}
+400 /api/cluster Arrival time shares cannot add up to more than 1.
+All checks passed.

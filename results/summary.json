@@ -1,0 +1,202 @@
+{
+  "known": {
+    "station": [
+      "BRYANT #1",
+      "BRYANT #2",
+      "BRYANT #3",
+      "BRYANT #4",
+      "BRYANT #5",
+      "BRYANT #6",
+      "CAMBRIDGE #1",
+      "CAMBRIDGE #2",
+      "CAMBRIDGE #3",
+      "CAMBRIDGE #4",
+      "CAMBRIDGE #5",
+      "HAMILTON #1",
+      "HAMILTON #2",
+      "HIGH #1",
+      "HIGH #2",
+      "HIGH #3",
+      "HIGH #4",
+      "MPL #1",
+      "MPL #2",
+      "MPL #3",
+      "MPL #4",
+      "MPL #5",
+      "MPL #6",
+      "RINCONADA LIB 1",
+      "RINCONADA LIB 2",
+      "RINCONADA LIB 3",
+      "TED THOMPSON #1",
+      "TED THOMPSON #2",
+      "TED THOMPSON #3",
+      "TED THOMPSON #4",
+      "WEBSTER #1",
+      "WEBSTER #2",
+      "WEBSTER #3"
+    ],
+    "port_type": [
+      "Level 1",
+      "Level 2"
+    ],
+    "port_number": [
+      "1",
+      "2"
+    ],
+    "plug_type": [
+      "J1772",
+      "NEMA 5-20R"
+    ],
+    "latitude": [
+      37.422104,
+      37.449375
+    ],
+    "longitude": [
+      -122.163239,
+      -122.11248
+    ]
+  },
+  "stations": {
+    "BRYANT #1": {
+      "latitude": 37.446613,
+      "longitude": -122.162308
+    },
+    "BRYANT #2": {
+      "latitude": 37.44651,
+      "longitude": -122.16214
+    },
+    "BRYANT #3": {
+      "latitude": 37.446583,
+      "longitude": -122.162109
+    },
+    "BRYANT #4": {
+      "latitude": 37.446785,
+      "longitude": -122.162369
+    },
+    "BRYANT #5": {
+      "latitude": 37.44669,
+      "longitude": -122.162231
+    },
+    "BRYANT #6": {
+      "latitude": 37.446667,
+      "longitude": -122.16217
+    },
+    "CAMBRIDGE #1": {
+      "latitude": 37.426155,
+      "longitude": -122.146065
+    },
+    "CAMBRIDGE #2": {
+      "latitude": 37.426182,
+      "longitude": -122.146065
+    },
+    "CAMBRIDGE #3": {
+      "latitude": 37.426208,
+      "longitude": -122.146011
+    },
+    "CAMBRIDGE #4": {
+      "latitude": 37.426178,
+      "longitude": -122.146034
+    },
+    "CAMBRIDGE #5": {
+      "latitude": 37.426228,
+      "longitude": -122.145981
+    },
+    "HAMILTON #1": {
+      "latitude": 37.444489,
+      "longitude": -122.16037
+    },
+    "HAMILTON #2": {
+      "latitude": 37.444607,
+      "longitude": -122.160263
+    },
+    "HIGH #1": {
+      "latitude": 37.443558,
+      "longitude": -122.162849
+    },
+    "HIGH #2": {
+      "latitude": 37.443146,
+      "longitude": -122.163017
+    },
+    "HIGH #3": {
+      "latitude": 37.443127,
+      "longitude": -122.163033
+    },
+    "HIGH #4": {
+      "latitude": 37.443676,
+      "longitude": -122.16288
+    },
+    "MPL #1": {
+      "latitude": 37.422146,
+      "longitude": -122.112511
+    },
+    "MPL #2": {
+      "latitude": 37.422169,
+      "longitude": -122.11248
+    },
+    "MPL #3": {
+      "latitude": 37.422119,
+      "longitude": -122.112556
+    },
+    "MPL #4": {
+      "latitude": 37.422104,
+      "longitude": -122.11351
+    },
+    "MPL #5": {
+      "latitude": 37.422123,
+      "longitude": -122.113487
+    },
+    "MPL #6": {
+      "latitude": 37.422138,
+      "longitude": -122.113457
+    },
+    "RINCONADA LIB 1": {
+      "latitude": 37.445496,
+      "longitude": -122.138863
+    },
+    "RINCONADA LIB 2": {
+      "latitude": 37.445499,
+      "longitude": -122.138893
+    },
+    "RINCONADA LIB 3": {
+      "latitude": 37.445496,
+      "longitude": -122.138924
+    },
+    "TED THOMPSON #1": {
+      "latitude": 37.428318,
+      "longitude": -122.144188
+    },
+    "TED THOMPSON #2": {
+      "latitude": 37.42857,
+      "longitude": -122.143929
+    },
+    "TED THOMPSON #3": {
+      "latitude": 37.428623,
+      "longitude": -122.144043
+    },
+    "TED THOMPSON #4": {
+      "latitude": 37.4286,
+      "longitude": -122.14399
+    },
+    "WEBSTER #1": {
+      "latitude": 37.448284,
+      "longitude": -122.158272
+    },
+    "WEBSTER #2": {
+      "latitude": 37.448238,
+      "longitude": -122.158203
+    },
+    "WEBSTER #3": {
+      "latitude": 37.449348,
+      "longitude": -122.157768
+    }
+  },
+  "winners": {
+    "energy": "tree",
+    "long_stay": "logistic"
+  },
+  "rows": 191198,
+  "test": 47693,
+  "shift": 20075,
+  "sample": 15009,
+  "seed": 47
+}

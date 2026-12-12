@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palo Alto · EV charging</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body><header><div class="wrap"><strong><b>ϟ</b> Palo Alto &nbsp; / &nbsp; EV charging</strong><small>LOCAL ANALYTICS &nbsp; • &nbsp; 2011–2020</small></div></header>
+<main class="wrap"><nav><button>Session forecast</button><button>Batch CSV</button><button>Compare models</button><button>Station profiles</button><button>Explore data</button></nav>
+<div id="error" role="alert" hidden></div>
+<div id="choices" class="grid three">
+<label>Energy model<select id="energy"></select></label><label>Long-stay model<select id="long_stay"></select></label>
+<label>Decision threshold &nbsp; <output id="cut">50%</output><input type="range" min="0" max="100" value="50" id="threshold"></label></div>
+<section><div class="grid pair"><article><h2>At plug-in</h2>
+<form id="entry" class="grid two">
+<label>Station<select id="station"></select></label><label>California local time<input id="start_local" type="datetime-local" value="2019-04-08T09:15" required></label>
+<label>Power level<select id="port_type"></select></label><label>Port number<select id="port_number"></select></label>
+<label>Connector<select id="plug_type"></select></label><div></div>
+<label>Latitude<input id="latitude" type="number" step="any"></label><label>Longitude<input id="longitude" type="number" step="any"></label>
+<button class="primary wide">Estimate session →</button></form></article>
+<article class="dark"><small>SESSION OUTLOOK</small><h1 id="kwh">—</h1><p>Expected energy delivered</p><hr>
+<h2 id="label">Enter a session</h2><div class="track"><div id="bar"></div></div>
+<p id="chance">Estimate the chance of staying over two hours.</p><p id="notes"></p>
+<footer>Historical estimate only. The selected tree averaged 5.17 kWh absolute error in 2019. Actual demand also depends on battery state and driver plans.</footer></article></div></section>
+<section hidden><article><h2>Process a session file</h2><p>Upload a UTF-8 CSV with the seven sample headers in any order. Up to 2,000 rows and 1 MB per request. Blank fields are imputed except for time.</p>
+<div class="actions"><button id="sample" class="primary">Run sample</button><a href="/sample.csv" download="sessions.csv">Download sample</a><input type="file" id="upload" accept=".csv"><button id="save" disabled>Export results ↓</button></div>
+<div id="batch"></div></article></section>
+<section hidden><div class="grid pair"><article><h2>Model performance</h2><select id="period"><option value="2019">2019 · test year</option><option value="2020">2020 · shift check</option></select><div id="scores"></div><footer>Tables use 50%. Lower MAE is better. Stars mark validation choices.</footer></article>
+<article><small>LABELED TEST SET &nbsp; / &nbsp; 2019</small><h2 id="tname"></h2><div id="matrix"></div><p>Raise the threshold to flag fewer sessions. Check how many long connections you miss.</p></article></div></section>
+<section hidden><article><h2>Station usage by month</h2><select id="method"></select><div id="clusterTable"></div>
+<p>Each group summarizes station-months with at least 30 starts. Times cover 06–12, 12–18 and 18–24. Remaining starts are overnight. Group numbers belong to each method separately.</p>
+<form id="assign" class="grid three"></form><h2 id="assigned"></h2></article></section>
+<section hidden><article><h2>How do drivers use public chargers?</h2>
+<p>Estimate session energy, identify stays over two hours and compare monthly arrival patterns. The city recorded 259,415 sessions across 33 fields. Cleaning retained 258,974 sessions at 46 stations.</p>
+<select id="chart"></select><img id="figure" alt="Exploratory chart"></article></section>
+</main></body></html>

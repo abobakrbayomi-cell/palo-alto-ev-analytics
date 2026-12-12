@@ -1,0 +1,5 @@
+station,port_number,port_type,longitude,latitude,plug_type,start_local
+BRYANT #1,1,Level 2,-122.162308,37.446613,J1772,2019-04-08 09:15
+NEW STATION,3,Level 2,150,88,J1772,2019-04-09 11:30
+BRYANT #1,1,Level 2,-122,190,J1772,2019-04-01 08:10
+BRYANT #1,1,Level 2,-122,37.44,J1772,invalid
