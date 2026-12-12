@@ -1,6 +1,16 @@
 # Narrated screen recording · 4 minutes 20 seconds
 
-Record the live app with the speaker’s own voice. Use only synthetic examples. Before recording, start the app, open both executed notebooks, run python -m pytest, and keep examples/messy/mixed.csv ready. Hide personal folders, other tabs and notifications. Read the numbers live if a later training run changes them.
+## Recording checklist
+
+- [ ] Set the screen to 1920 × 1080 and check that the dashboard and notebook text are legible.
+- [ ] Start the app with `python app.py` and open the printed local address.
+- [ ] Close personal tabs, hide notifications and use synthetic inputs only.
+- [ ] Keep `examples/messy/mixed.csv` ready for the upload.
+- [ ] Aim for 4–5 minutes with the team’s own narration.
+- [ ] Export the recording as an MP4 named `Demo.mp4`.
+- [ ] Add `Demo.mp4` to the repository root and to the final ZIP.
+
+Record the live app with the speaker’s own voice. Use only synthetic examples. Open both executed notebooks and keep the output of python -m pytest ready. Read the numbers live if a later training run changes them.
 
 ## 0:00–0:25 · Operator problem
 

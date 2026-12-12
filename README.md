@@ -26,7 +26,7 @@ Open [the local dashboard](http://127.0.0.1:8000/). In a second terminal run the
 ## Walkthrough
 
 1. **Session forecast** accepts station, port type, port number, plug type, latitude, longitude and California start time. The optional driver section accepts completed-session statistics only. With no history the initial form uses training medians. Choose Logistic regression to see the largest three signed log-odds terms.
-2. **Batch CSV** accepts [synthetic sessions](examples/sessions.csv) or [a mixed file](examples/mixed.csv). The first sample includes history. Its predictions differ from a blank-history form. Use the [24 messy fixtures](examples/messy/) for live testing. Output retains source columns, predictions, warnings and errors. Formula-like text is escaped for spreadsheets.
+2. **Batch CSV** accepts [synthetic sessions](examples/sessions.csv) or [a mixed file](examples/mixed.csv). The first sample includes history. Its predictions differ from a blank-history form. Use the [29 messy fixtures](examples/messy/) for live testing. Output retains source columns, predictions, warnings and errors. Formula-like text is escaped for spreadsheets.
 3. **Compare models** shows results at the validation cutoff. The slider explores 2019 outcomes without modifying the saved threshold. **Drift** compares input shares and performance. **Explore data** includes repeat-driver error.
 4. **Station profiles** assigns completed months with at least 30 starts to the nearest K-means center. The three hierarchical methods describe the observed months only. Silhouette near 0.25 means weak structure.
 
@@ -50,8 +50,8 @@ The search uses 40,000 sampled development rows plus nine port gaps, seed 47 and
 | histgb | 2020 | 3.3185 | 4.1627 | 45.4804 | 6.7439 | 0.4497 |
 | linear | 2019 | 3.4014 | 3.7577 | 36.3545 | 6.0295 | 0.4086 |
 | linear | 2020 | 3.4014 | 4.1984 | 45.8285 | 6.7697 | 0.4455 |
-| ridge | 2019 | 3.4208 | 3.7575 | 36.3546 | 6.0295 | 0.4086 |
-| ridge | 2020 | 3.4208 | 4.1985 | 45.8310 | 6.7699 | 0.4454 |
+| ridge | 2019 | 3.3827 | 3.7566 | 36.3493 | 6.0290 | 0.4087 |
+| ridge | 2020 | 3.3827 | 4.1985 | 45.8269 | 6.7696 | 0.4455 |
 
 | Long-stay model | Year | CV AUC | Accuracy | Precision | Recall | Specificity | F1 | ROC-AUC |
 |---|---|---|---|---|---|---|---|---|
@@ -63,8 +63,12 @@ The search uses 40,000 sampled development rows plus nine port gaps, seed 47 and
 | adaboost | 2020 | 0.7913 | 0.7569 | 0.7433 | 0.7297 | 0.7806 | 0.7364 | 0.8314 |
 | histgb | 2019 | 0.8020 | 0.7369 | 0.7467 | 0.6920 | 0.7791 | 0.7183 | 0.8149 |
 | histgb | 2020 | 0.8020 | 0.7659 | 0.7556 | 0.7347 | 0.7931 | 0.7450 | 0.8425 |
-| logistic | 2019 | 0.7856 | 0.7182 | 0.6975 | 0.7395 | 0.6981 | 0.7178 | 0.7978 |
-| logistic | 2020 | 0.7856 | 0.7526 | 0.7172 | 0.7734 | 0.7345 | 0.7443 | 0.8332 |
+| logistic | 2019 | 0.7858 | 0.7174 | 0.6964 | 0.7396 | 0.6966 | 0.7173 | 0.7979 |
+| logistic | 2020 | 0.7858 | 0.7522 | 0.7163 | 0.7745 | 0.7328 | 0.7442 | 0.8330 |
+
+Ridge and logistic regression both use the pinned scikit-learn 1.10.0 parameter `model__alpha`. Both selected 100 from 0.01, 0.1, 1, 10, 100 and 1000. An endpoint would trigger one additional power of ten. Earlier reviews saw the 2019 labels. Treat 2019 as a historical benchmark. All choices here use development data only.
+
+The [Ridge diagnostic](results/ridge_coordinates.csv) compares the previous and revised numeric blocks on the same folds. The revised pipeline drops station coordinates and the redundant weekend flag. With alpha fixed at one for E01–E05, the three scaling choices differ by less than 0.003 kWh MAE. Seven principal components preserve over 97% of numeric variance across the folds. PCA slightly increases error. See the [controlled experiments](results/preprocessing.csv).
 
 The constant prior flags every session at the chosen cutoff. Its zero specificity motivates comparing ranking quality and both error types. Missing driver history matters. On the 2018 validation stress test, completely masking account context increased MAE and lowered AUC. Freezing the models still allows updates to an account’s observed history after each completed connection. Battery state, intended departure, equipment downtime, queues and other cities remain outside scope.
 
@@ -72,7 +76,7 @@ The constant prior flags every session at the chosen cutoff. Its zero specificit
 
 Required headers are `start_local,station,port_type,port_number,plug_type,latitude,longitude`. The six optional fields are `driver_sessions,driver_mean_kwh,driver_long_rate,driver_mean_minutes,driver_last_kwh,local_driver`. Counts are whole, energy values are at most 200 kWh and shares are between zero and one. All history values must be finite and non-negative. Blank optional inputs are imputed. Earlier sessions qualify only when their end strictly precedes the new start. Postal match can be supplied even for a first visit. Never upload raw account IDs, driver ZIPs or other personal fields.
 
-Use UTF-8, UTF-8 BOM or Windows-1252 with comma, tab or semicolon delimiters. Headers ignore case, whitespace and dashes. Excel dates use US month/day/year. ISO dates may include time and seconds. A date alone implies midnight with a note. Unfamiliar locations and dates outside the study window trigger warnings.
+Use UTF-8, UTF-8 BOM or Windows-1252 with comma, tab or semicolon delimiters. Headers ignore case, whitespace and dashes. US month/day/year and year-first slash dates are accepted. ISO dates may include time and seconds. Year-last dates with dashes accept both orders. Dates such as 08/04/2019 are read as month/day (US). Ambiguous readings are flagged. Empty trailing fields are ignored. A non-empty extra field produces a row error. A date alone implies midnight with a note. Unfamiliar locations and dates outside the study window trigger warnings.
 
 ## Reproduce the notebooks and training
 
@@ -126,3 +130,11 @@ $record = Import-Csv examples/sessions.csv | Select-Object -First 1
 $body = @{ rows = @($record); long_stay = 'logistic' } | ConvertTo-Json -Depth 4
 Invoke-RestMethod -Uri http://127.0.0.1:8000/api/predict -Method Post -ContentType application/json -Body $body | ConvertTo-Json -Depth 6
 ```
+
+## Before submission
+
+- [ ] Fill the PDF cover and contributions page in the team’s submission copy. Leave grades blank and keep private student details out of the public repository.
+- [ ] Record the narrated demonstration with [the script](VIDEO_SCRIPT.md). Save `Demo.mp4` in the repository root.
+- [ ] Each member commits their own work using the [team plan](CONTRIBUTING_TEAM.md).
+- [ ] Push the reviewed project and video to the public repository.
+- [ ] Build the final ZIP with the completed report and `Demo.mp4`. Check it after extraction and exclude raw data, private identifiers from the dataset and local environments.
