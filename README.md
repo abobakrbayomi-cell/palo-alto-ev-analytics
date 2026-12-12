@@ -1,21 +1,14 @@
-# EV charging in Palo Alto
+# Palo Alto EV charging at plug-in
 
-**Benha National University · Faculty of Computer Science · Advanced Machine Learning**  
-Session energy, long connections and monthly station profiles
+**Benha National University · Faculty of Computer Science · Advanced Machine Learning**
 
-[Exploration](Phase_1.ipynb) · [Experiments](Phase_2.ipynb) · [Technical report](Technical_Report.pdf) · [Video walkthrough](Demo.mp4) · [Field guide](DATA_DICTIONARY.md) · [City data](https://data.paloalto.gov/datasets/194693/electric-vehicle-charging-station-usage-july-2011-dec-2020/)
+[Phase 1](Phase_1.ipynb) · [Phase 2](Phase_2.ipynb) · [Technical report](Technical_Report.pdf) · [Recording script](VIDEO_SCRIPT.md) · [Team plan](CONTRIBUTING_TEAM.md) · [Field guide](DATA_DICTIONARY.md)
 
-The project helps charging station operators estimate energy needs and anticipate long connections as drivers plug in. The same records support a monthly view of how people use different stations.
+An operator estimates delivered energy and the probability of a connection lasting over 120 minutes. A separate model groups station-months by arrival patterns. The examples contain synthetic sessions. Historical results describe one California city.
 
-| Task | Question | Available information |
-| --- | --- | --- |
-| Regression | How many kWh will the session deliver? | Station, connector, coordinates, local day and time |
-| Classification | Will the car remain connected for over two hours? | Same plug-in features, with a probability and class |
-| Clustering | Which station-months share arrival patterns? | Monthly starts, timing, weekend share and port mix |
+## Install and run
 
-## Start the application
-
-Open PowerShell in the extracted project folder. Use 64-bit Python 3.14. The saved pipelines, charts and test predictions run locally without downloading the source CSV or retraining. Install packages once before an offline demonstration. Load joblib artifacts only from a trusted checkout.
+Use 64-bit Python 3.14 from the project root. PowerShell commands follow. The saved scikit-learn pipelines, evaluation arrays and charts run offline after installation. Only load joblib artifacts from a trusted checkout.
 
 ```powershell
 python -m venv .venv
@@ -23,47 +16,63 @@ python -m venv .venv
 .\.venv\Scripts\python app.py
 ```
 
-Open [the dashboard](http://127.0.0.1:8000/) in a browser. Leave the terminal open. In another terminal in the same directory, run ` .\.venv\Scripts\python check_api.py` to verify the service. If the port is occupied, run `app.py --port 18372` and `check_api.py 18372` with the same interpreter. Ctrl+C stops the service.
+Open [the local dashboard](http://127.0.0.1:8000/). In a second terminal run the following checks. The pytest suite starts its own isolated service. The API check uses the running application. If port 8000 is occupied, pass `--port 8001` to app.py and `8001` to check_api.py. Ctrl+C stops a foreground server.
 
-1. **Session forecast** opens with the first synthetic example. The saved tree gives 10.30 kWh and logistic regression estimates a 68.0% chance of staying over two hours. Edit inputs and press Estimate session.
-2. **Batch CSV** accepts [sessions.csv](examples/sessions.csv) and [mixed.csv](examples/mixed.csv). The latter reorders the headers, includes an unfamiliar location and tests bad coordinates and dates. Check row numbers before joining the exported results to the source.
-3. **Compare models** shows 2019 test and 2020 shift metrics at 50%. Move the slider to update the separate 2019 precision, recall and confusion matrix. Stars indicate validation winners. A constant prior predicts every connection as long at 50% and has zero specificity.
-4. **Station profiles** compares group averages from four methods. Use K-means++ to assign a new station-month. The prefilled profile belongs to group 2. Shares use fractions between zero and one.
-5. **Explore data** shows cleaning and development charts from Phase 1.
+```powershell
+.\.venv\Scripts\python -m pytest
+.\.venv\Scripts\python check_api.py
+```
 
-## Results and limitations
+## Walkthrough
 
-| Validation choice | 2019 test | 2020 check |
-| --- | --- | --- |
-| Decision tree, depth 5 | MAE 5.172 kWh, R² 0.039 | MAE 5.993 kWh |
-| Logistic regression | F1 0.629, ROC-AUC 0.670 | F1 0.629, ROC-AUC 0.682 |
-| K-means++, 8 groups | Development silhouette 0.253 | No supervised test label |
+1. **Session forecast** accepts station, port type, port number, plug type, latitude, longitude and California start time. The optional driver section accepts completed-session statistics only. With no history the initial form uses training medians. Choose Logistic regression to see the largest three signed log-odds terms.
+2. **Batch CSV** accepts [synthetic sessions](examples/sessions.csv) or [a mixed file](examples/mixed.csv). The first sample includes history. Its predictions differ from a blank-history form. Use the [24 messy fixtures](examples/messy/) for live testing. Output retains source columns, predictions, warnings and errors. Formula-like text is escaped for spreadsheets.
+3. **Compare models** shows results at the validation cutoff. The slider explores 2019 outcomes without modifying the saved threshold. **Drift** compares input shares and performance. **Explore data** includes repeat-driver error.
+4. **Station profiles** assigns completed months with at least 30 starts to the nearest K-means center. The three hierarchical methods describe the observed months only. Silhouette near 0.25 means weak structure.
 
-2019 histogram boosting achieved MAE 5.084 kWh and ROC-AUC 0.702. The defaults stay tied to earlier validation. The energy tree barely improves on a median prediction (5.223 kWh MAE). Predictions are approximate, especially for very high energy, unobserved stations and dates outside the study. There is no battery state, intended departure or direct queue information. See [all scores](results/scores.csv) and [tuning results](results/search.csv).
+## Evidence and results
 
-## Evidence in Phase 1
+The [city catalog](https://data.paloalto.gov/datasets/194693/electric-vehicle-charging-station-usage-july-2011-dec-2020/) covers July 2011 through December 2020. Of 259,415 rows and 33 original fields, four duplicates and 437 distinct timing conflicts were excluded. The 258,974 cleaned sessions include 191,198 development sessions, 47,693 independent 2019 test sessions and 20,075 separate 2020 sessions. Eight crossing sessions are excluded from supervised partitions.
 
-| Course milestone | Notebook location |
-| --- | --- |
-| Problem definition, objectives and users | Opening table |
-| Documented source, access, field meanings and limitations | Section 1 and the field guide |
-| Initial preprocessing and audit | Section 2, including raw values, timing checks and before/after counts |
-| Feature design and leakage prevention | Section 3, including five expanding validation folds |
-| Exploratory analysis | Sections 4–5, with 12 questions, 8 plot types and 7 decisions |
-| Planned algorithms and experiments | Section 6, including E01–E09, evaluation metrics and proposed bonus challenges |
+The search uses 40,000 sampled development rows plus nine port gaps, seed 47 and five expanding validation years from 2014 to 2018. Training ends before each validation year. Pipeline and ColumnTransformer fit learned steps within each fold. Every model family is refitted on all development rows. Selection minimizes validation MAE or maximizes ROC-AUC. The chosen threshold maximizes pooled validation macro-F1.
 
-## What the audit found
+**Validation choices** — histgb for energy and histgb for long stays. The saved cutoff is 50%. CV scores repeat for reference. The year columns identify evaluation periods.
 
-The complete source has **259,415 rows and 33 fields**. Four exact duplicates and 437 distinct sessions with conflicting timing evidence were set aside. The resulting table has **258,974 sessions** across 46 normalized station names. The audit recovers 40 spreadsheet-formatted end timestamps and preserves nine missing port types for later imputation experiments.
+| Energy model | Year | CV MAE | MAE | MSE | RMSE | R² |
+|---|---|---|---|---|---|---|
+| baseline | 2019 | 4.5264 | 5.2225 | 66.8673 | 8.1772 | -0.0877 |
+| baseline | 2020 | 4.5264 | 6.0978 | 91.5351 | 9.5674 | -0.1076 |
+| tree | 2019 | 3.4153 | 3.7598 | 36.3887 | 6.0323 | 0.4081 |
+| tree | 2020 | 3.4153 | 4.2740 | 47.7548 | 6.9105 | 0.4222 |
+| adaboost | 2019 | 3.5506 | 4.0619 | 37.9153 | 6.1575 | 0.3832 |
+| adaboost | 2020 | 3.5506 | 4.5279 | 48.0924 | 6.9349 | 0.4181 |
+| histgb | 2019 | 3.3185 | 3.6581 | 34.5722 | 5.8798 | 0.4376 |
+| histgb | 2020 | 3.3185 | 4.1627 | 45.4804 | 6.7439 | 0.4497 |
+| linear | 2019 | 3.4014 | 3.7577 | 36.3545 | 6.0295 | 0.4086 |
+| linear | 2020 | 3.4014 | 4.1984 | 45.8285 | 6.7697 | 0.4455 |
+| ridge | 2019 | 3.4208 | 3.7575 | 36.3546 | 6.0295 | 0.4086 |
+| ridge | 2020 | 3.4208 | 4.1985 | 45.8310 | 6.7699 | 0.4454 |
 
-| Period | Records | Purpose |
-| --- | ---: | --- |
-| July 2011 through December 2018 | 191,198 | Exploration and five expanding validation folds |
-| 2019 | 47,693 | Reserved for final model evaluation |
-| 2020 | 20,075 | Separate assessment of temporal shift |
-| Crossing cutoffs | 8 | Excluded from these partitions |
+| Long-stay model | Year | CV AUC | Accuracy | Precision | Recall | Specificity | F1 | ROC-AUC |
+|---|---|---|---|---|---|---|---|---|
+| baseline | 2019 | 0.5000 | 0.4848 | 0.4848 | 1.0000 | 0.0000 | 0.6530 | 0.5000 |
+| baseline | 2020 | 0.5000 | 0.4655 | 0.4655 | 1.0000 | 0.0000 | 0.6352 | 0.5000 |
+| tree | 2019 | 0.7846 | 0.7302 | 0.7471 | 0.6704 | 0.7864 | 0.7067 | 0.8010 |
+| tree | 2020 | 0.7846 | 0.7543 | 0.7483 | 0.7113 | 0.7917 | 0.7293 | 0.8251 |
+| adaboost | 2019 | 0.7913 | 0.7297 | 0.7390 | 0.6840 | 0.7726 | 0.7104 | 0.8037 |
+| adaboost | 2020 | 0.7913 | 0.7569 | 0.7433 | 0.7297 | 0.7806 | 0.7364 | 0.8314 |
+| histgb | 2019 | 0.8020 | 0.7369 | 0.7467 | 0.6920 | 0.7791 | 0.7183 | 0.8149 |
+| histgb | 2020 | 0.8020 | 0.7659 | 0.7556 | 0.7347 | 0.7931 | 0.7450 | 0.8425 |
+| logistic | 2019 | 0.7856 | 0.7182 | 0.6975 | 0.7395 | 0.6981 | 0.7178 | 0.7978 |
+| logistic | 2020 | 0.7856 | 0.7526 | 0.7172 | 0.7734 | 0.7345 | 0.7443 | 0.8332 |
 
-In development, 53.8% of connections lasted more than two hours. The weekday rate was 57.9%, compared with 40.6% on weekends. The median session delivered 6.85 kWh. A blanket upper IQR filter would discard 2.70% of sessions accounting for 11.16% of energy.
+The constant prior flags every session at the chosen cutoff. Its zero specificity motivates comparing ranking quality and both error types. Missing driver history matters. On the 2018 validation stress test, completely masking account context increased MAE and lowered AUC. Freezing the models still allows updates to an account’s observed history after each completed connection. Battery state, intended departure, equipment downtime, queues and other cities remain outside scope.
+
+## Contract and privacy
+
+Required headers are `start_local,station,port_type,port_number,plug_type,latitude,longitude`. The six optional fields are `driver_sessions,driver_mean_kwh,driver_long_rate,driver_mean_minutes,driver_last_kwh,local_driver`. Counts are whole, energy values are at most 200 kWh and shares are between zero and one. All history values must be finite and non-negative. Blank optional inputs are imputed. Earlier sessions qualify only when their end strictly precedes the new start. Postal match can be supplied even for a first visit. Never upload raw account IDs, driver ZIPs or other personal fields.
+
+Use UTF-8, UTF-8 BOM or Windows-1252 with comma, tab or semicolon delimiters. Headers ignore case, whitespace and dashes. Excel dates use US month/day/year. ISO dates may include time and seconds. A date alone implies midnight with a note. Unfamiliar locations and dates outside the study window trigger warnings.
 
 ## Reproduce the notebooks and training
 
@@ -79,20 +88,20 @@ The downloader checks the complete CSV with SHA-256. For offline analysis, place
 
 | Local output in data/processed | Content |
 | --- | --- |
-| clean_sessions.csv | 16 fields including timestamps and both targets. Use the explicit predictor list in the notebook. |
+| clean_sessions.csv | 22 fields including timestamps and both targets. Use the explicit predictor list in the notebook. |
 | development_station_months.csv | 1,244 eligible station-months for clustering |
 | raw_field_audit.csv | Missing counts and field cardinality |
 
-## Where to find the experiments
+## Experiment map
 
-* `ev_data.py` verifies the source, cleans sessions, defines time folds and builds station-month profiles. `models.py` defines the input contract and fitted transformations.
-* `train.py` runs E01–E07. The common search sample contains 15,000 complete port rows plus all nine missing port types. Five expanding validation years span 2014–2018. GridSearchCV chooses by minimum MAE or maximum binary F1 among input-dependent candidates at 50%. The constant references remain visible. Seed 47 controls sampling and stochastic fits. Each configuration selected for its family is refitted on the entire development set.
-* `profiles.py` runs E08–E09 with six standardized monthly variables, k from 2 to 8 and five matched seeds. The algorithm uses ten starts for the final K-means fit. Ward, average and complete labels apply to observed rows only.
-* `results/` contains fitted pipelines, selected keys, aggregate profiles, experiment tables, timings and anonymous 2019 label and prediction arrays. The XAI section of Phase 2 uses the source CSV to reconstruct individual and global logistic effects. Other bonus evidence covers saved automatic selection, the dynamic threshold and the HTTP checks.
+- [ev_data.py](ev_data.py) computes cumulative histories by completion time. A strict backward join excludes ties and overlapping sessions. [models.py](models.py) defines the shared transformations. [tests/test_history.py](tests/test_history.py) checks the result against direct filtering.
+- [train.py](train.py) runs E01–E07 with Ridge ablations, stabilized linear regression, logistic regression, trees, AdaBoost and histogram gradient boosting. [Search](results/search.csv), [scores](results/scores.csv), [validation predictions](results/threshold_cv.csv) and [threshold curve](results/threshold_curve.csv) document the decisions. Times vary between runs.
+- [profiles.py](profiles.py) covers E08–E09 on six standardized, label-free monthly features with k from 2 to 12, five matched starting seeds and three linkages.
+- **Explainable AI** combines exact logistic effects with permutation and partial dependence on 2018 validation records. **Drift monitoring** uses [monitoring.py](monitoring.py) with a PSI alert above 0.20. **Robustness testing** combines [pytest](tests/test_inputs.py) with a [five-level masking study](results/robustness.csv) generated by Phase 2. Model selection and threshold discussion are core requirements.
 
 ## Local JSON API
 
-Send POST requests as JSON to the same host. Use a maximum of 2,000 records and 1 MB per request. For example, run this in PowerShell while the service is running on its default port.
+Send POST requests as JSON to the same host. Use a maximum of 2,000 records and 1 MB per file (1.4 MB JSON body). For example, run this in PowerShell while the service is running on its default port.
 
 ```powershell
 $body = @{ csv = Get-Content -Raw examples/sessions.csv; threshold = 0.50 } | ConvertTo-Json
@@ -102,10 +111,18 @@ Invoke-RestMethod -Uri http://127.0.0.1:8000/api/predict -Method Post -ContentTy
 | Route | Input | Output |
 | --- | --- | --- |
 | GET /api/overview | None | Validation winners, scores, station defaults, profile fields and groups |
-| POST /api/predict | Either csv text or a rows array of objects using the sample headers | Models, threshold and results with row, energy_kwh, probability, long_stay and notes or error |
+| POST /api/predict | Either csv text, csv_base64 file bytes or a rows array of objects using the sample headers | Models, threshold and results with row, energy_kwh, probability, long_stay and notes or error |
 | POST /api/threshold | Optional long_stay model and threshold from 0 to 1 | tn, fp, fn, tp, precision and recall for 2019 |
 | POST /api/cluster | profile object with sessions, weekend_share, morning_share, afternoon_share, evening_share and level_2_share | Integer cluster index |
 
-For prediction, optional model keys are `energy` and `long_stay`. Both accept baseline, tree, adaboost and histgb. Energy also accepts linear and long_stay accepts logistic. Use a local California start_local value such as 2019-04-08 09:15. Supply port_number as a string. Blank coordinates use training medians, missing categories use a special level and unknown values generate warnings. Unusable requests return HTTP 400 with an error message. A mixed batch returns HTTP 200 with errors beside the affected rows. See [recorded checks](results/api_check.txt).
+For prediction, optional model keys are `energy` and `long_stay`. Both accept baseline, tree, adaboost and histgb. Energy also accepts linear or ridge and long_stay accepts logistic. Use a local California start_local value such as 2019-04-08 09:15. Supply port_number as a string. Blank coordinates use training medians, missing categories use a special level and unknown values generate warnings. Unusable requests return HTTP 400 with an error message. Files with valid headers return HTTP 200 even when every row fails. Each response contains total, passed, failed and individual row results. CSV responses include headers and cells. A single logistic prediction also returns a centered reference logit, top three signed terms and the sum of remaining contributions. See [recorded checks](results/api_check.txt).
 
 The application binds to the loopback interface. Raw city records, account identifiers and student details are excluded from the public release. Fill the report’s team fields in a private copy before submission.
+
+For a single prediction with history use the same running server.
+
+```powershell
+$record = Import-Csv examples/sessions.csv | Select-Object -First 1
+$body = @{ rows = @($record); long_stay = 'logistic' } | ConvertTo-Json -Depth 4
+Invoke-RestMethod -Uri http://127.0.0.1:8000/api/predict -Method Post -ContentType application/json -Body $body | ConvertTo-Json -Depth 6
+```
