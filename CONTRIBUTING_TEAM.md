@@ -13,7 +13,7 @@ This is a proposed division of future checks and improvements. It makes no claim
 | 7 | Application | Add a useful input fixture, verify warnings and export the result. |
 | 8 | Explainability | Verify exact logit recovery and check partial dependence under realistic ranges. |
 | 9 | Drift and testing | Check the PSI bins and repeat the masking study with a recorded alternative seed. |
-| 10 | Integration | Test a fresh checkout, update the report after verified changes and record the narrated demo. |
+| 10 | Integration | Test a fresh checkout, update the report after verified changes and verify playback of the silent demo. |
 
 For six people combine 1 with 9, 2 with 8, 3 with 10, and 5 with 7. For seven to nine people separate those pairs as needed.
 
@@ -23,4 +23,4 @@ For six people combine 1 with 9, 2 with 8, 3 with 10, and 5 with 7. For seven to
 2. Make one coherent improvement. Run python -m pytest and any affected notebook. Review the staged diff for raw data, identifiers, personal paths and stale output.
 3. Commit the checked files with a descriptive message. Open a pull request and ask a teammate to reproduce the evidence. Coordinate changes to notebooks and generated results to avoid conflicts.
 4. Explain the change to the whole group. Everyone should be able to run the demo, describe the leakage boundary, interpret all three model tasks and discuss limitations.
-5. Complete the cover and contributions in a private copy of the PDF, leave grades blank, and record the workflow using VIDEO_SCRIPT.md.
+5. Complete the cover and contributions in a private copy of the PDF, leave grades blank, and check the [silent demo](Demo.mp4) in the final ZIP.

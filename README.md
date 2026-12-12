@@ -2,7 +2,7 @@
 
 **Benha National University · Faculty of Computer Science · Advanced Machine Learning**
 
-[Phase 1](Phase_1.ipynb) · [Phase 2](Phase_2.ipynb) · [Technical report](Technical_Report.pdf) · [Recording script](VIDEO_SCRIPT.md) · [Team plan](CONTRIBUTING_TEAM.md) · [Field guide](DATA_DICTIONARY.md)
+[Phase 1](Phase_1.ipynb) · [Phase 2](Phase_2.ipynb) · [Technical report](Technical_Report.pdf) · [Silent demo video (MP4)](Demo.mp4) · [Team plan](CONTRIBUTING_TEAM.md) · [Field guide](DATA_DICTIONARY.md)
 
 An operator estimates delivered energy and the probability of a connection lasting over 120 minutes. A separate model groups station-months by arrival patterns. The examples contain synthetic sessions. Historical results describe one California city.
 
@@ -134,7 +134,5 @@ Invoke-RestMethod -Uri http://127.0.0.1:8000/api/predict -Method Post -ContentTy
 ## Before submission
 
 - [ ] Fill the PDF cover and contributions page in the team’s submission copy. Leave grades blank and keep private student details out of the public repository.
-- [ ] Record the narrated demonstration with [the script](VIDEO_SCRIPT.md). Save `Demo.mp4` in the repository root.
-- [ ] Each member commits their own work using the [team plan](CONTRIBUTING_TEAM.md).
-- [ ] Push the reviewed project and video to the public repository.
+- [ ] Check that [Demo.mp4](Demo.mp4) plays from the submitted copy.
 - [ ] Build the final ZIP with the completed report and `Demo.mp4`. Check it after extraction and exclude raw data, private identifiers from the dataset and local environments.
