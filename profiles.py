@@ -1,4 +1,5 @@
 """Repeated initialization trials and agglomerative comparisons."""
+import json
 import joblib
 import numpy as np
 import pandas as pd
@@ -13,7 +14,7 @@ from models import SEED
 def cluster(data, output):
     scaled = StandardScaler().fit_transform(data)
     trials = []
-    for k in range(2, 9):
+    for k in range(2, 13):
         for init in ("random","k-means++"):
             for seed in range(SEED, SEED+5):
                 model = KMeans(n_clusters=k, init=init, n_init=1, random_state=seed).fit(scaled)
@@ -36,4 +37,12 @@ def cluster(data, output):
             min_size=int(np.bincount(assignments).min())))
     pd.DataFrame(results).to_csv(output/"clustering.csv",index=False)
     data.assign(**labels).to_csv(output/"profiles.csv")
+    centers = data.groupby(labels["k-means++"]).mean()
+    names = []
+    for c in centers.itertuples():
+        volume = "Quiet" if c.sessions < 70 else "Busy" if c.sessions >= 160 else "Steady"
+        peak = max(("morning","afternoon","evening"),key=lambda key:getattr(c,key+"_share"))
+        mix = "mixed ports" if c.level_2_share<.94 else "weekend tilt" if c.weekend_share>=.28 else "weekday tilt" if c.weekend_share<.20 else "balanced week"
+        names.append(f"{volume} {peak}s · {mix}")
+    (output/"cluster_names.json").write_text(json.dumps(names),encoding="utf-8")
     print("Station-month clustering complete",k)
