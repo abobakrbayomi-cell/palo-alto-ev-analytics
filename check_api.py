@@ -25,7 +25,7 @@ def check(path, data=None, expected=200):
         return payload
 
 info = check("/api/overview")
-for path in ["/","/style.css","/app.js"]+[f"/charts/{n}" for n in range(9)]:
+for path in ["/","/style.css","/app.js"]+[f"/charts/{n}" for n in range(10)]:
     assert check(path)
 sample = check("/sample.csv").decode()
 pred = check("/api/predict", {"csv":sample})
@@ -40,10 +40,12 @@ for task in ("energy","long_stay"):
         if item["task"]==task and item["period"]==2019:
             out=check("/api/predict",{"csv":sample,task:item["model"]})
             assert 0 <= out["results"][0]["probability"] <= 1
-for body in [{"csv":"a,b"}, {"rows":[{}]}, {"energy":"no"}, {"threshold":1.4},
-             {"rows":[{"start_local":"2019-02-02 12:00","latitude":"inf"}]}]:
+errors=check("/api/predict",{"rows":[{},{"start_local":"2019-02-02 12:00","latitude":"inf"}]})
+assert errors["failed"]==2 and all("error" in r for r in errors["results"])
+assert pred["threshold"]==info["threshold"] and pred["models"]==info["winners"]
+for body in [{"csv":"a,b"}, {"energy":"no"}, {"threshold":1.4}]:
     check("/api/predict",body,400)
-for t in (.35,.5,.65):
+for t in sorted({.35,info['threshold'],.65}):
     d=check("/api/threshold",{"threshold":t})
     assert sum(d[k] for k in ("fp","fn","tp","tn"))==info["test"]
     print(t,d)

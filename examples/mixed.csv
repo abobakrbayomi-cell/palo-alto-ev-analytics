@@ -1,5 +1,6 @@
-station,port_number,port_type,longitude,latitude,plug_type,start_local
-BRYANT #1,1,Level 2,-122.162308,37.446613,J1772,2019-04-08 09:15
-NEW STATION,3,Level 2,150,88,J1772,2019-04-09 11:30
-BRYANT #1,1,Level 2,-122,190,J1772,2019-04-01 08:10
-BRYANT #1,1,Level 2,-122,37.44,J1772,invalid
+station,port_type,port_number,plug_type,latitude,longitude,start_local,driver_sessions,driver_mean_kwh,driver_long_rate,driver_mean_minutes,driver_last_kwh,local_driver
+BRYANT #1,Level 2,1,J1772,37.446613,-122.162308,2019-04-08 09:15,18,12.5,0.78,168,14,1
+NEW STATION,Level 2,3,J1772,88,150,2019-04-08 09:15,,,,,,
+BRYANT #1,Level 2,1,J1772,190,-122.162308,2019-04-08 09:15,18,12.5,0.78,168,14,1
+BRYANT #1,Level 2,1,J1772,37.446613,-122.162308,invalid,18,12.5,0.78,168,14,1
+BRYANT #1,Level 2,1,J1772,37.446613,-122.162308,2019-04-08 09:15,18,12.5,2,168,14,1

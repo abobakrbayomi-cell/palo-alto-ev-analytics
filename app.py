@@ -4,6 +4,8 @@ import os
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 
 import argparse
+import re
+import sys
 import base64
 import csv
 import io
@@ -17,7 +19,7 @@ import numpy as np
 import pandas as pd
 from threadpoolctl import threadpool_limits
 
-from models import RAW, features, validated
+from models import RAW, HISTORY, features, validated
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "results"
@@ -28,20 +30,55 @@ def load(name):
     return json.loads((OUT / name).read_text(encoding="utf-8"))
 
 
+def normalize(key):
+    return re.sub(r"[\s-]+", "_", key.strip().casefold())
+
+
 def read_csv(text):
+    if isinstance(text, bytes):
+        try:
+            text = text.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = text.decode("cp1252")
     if not isinstance(text, str):
         raise ValueError("Expected CSV text.")
-    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), strict=True)
-    headers = reader.fieldnames or []
+    text = text.lstrip("\ufeff\r\n")
+    try:
+        delimiter = csv.Sniffer().sniff(text.splitlines()[0], delimiters=",;\t").delimiter
+    except (csv.Error, IndexError):
+        delimiter = ","
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+    original = next(reader, [])
+    headers = [normalize(k) for k in original]
     if len(headers) != len(set(headers)):
         raise ValueError("Remove duplicate column names.")
+    if set(headers) & {"user_id","driver_postal_code","driver_zip","account_id","user_id_number"}:
+        raise ValueError("Remove personal identifiers and postal codes before upload.")
     missing = set(RAW) - set(headers)
     if missing:
         raise ValueError("Missing columns: " + ", ".join(sorted(missing)))
-    rows = list(reader)
-    if any(None in row or None in row.values() for row in rows):
-        raise ValueError("Check the number of columns in each CSV row.")
-    return rows
+    rows, cells = [], []
+    for values in reader:
+        if not values or (len(values)==1 and not values[0].strip()):
+            continue
+        cells.append(values[:len(headers)] + [""] * max(0,len(headers)-len(values)))
+        rows.append(dict(zip(headers, values)) if len(values)==len(headers) else None)
+        if len(rows)>LIMIT:
+            raise ValueError(f"Provide at most {LIMIT} records.")
+    return rows, dict(headers=original, cells=cells)
+
+
+def explain_logistic(model, center, x):
+    transformed = model["prep"].transform(x)
+    weights = model["model"].coef_[0]
+    base = float(center @ weights + model["model"].intercept_[0])
+    impacts = (transformed-center)*weights
+    grouped = {}
+    for j, label in enumerate(model["prep"].get_feature_names_out()):
+        name = label.split("__")[-1]
+        key = next((k for k in x.columns if k==name or name.startswith(k+"_")),name)
+        grouped[key] = grouped.get(key,0) + impacts[:,j]
+    return base, pd.DataFrame(grouped)
 
 
 def bounded_number(value, name):
@@ -78,7 +115,9 @@ class Analysis:
                         for o in c.get("outputs",[]) if "image/png" in o.get("data",{})]
 
     def overview(self):
-        return {**self.summary, "scores":json.loads(self.scores.to_json(orient="records")),
+        return {**{k:v for k,v in self.summary.items() if k!="logistic_center"},
+                "drift":pd.read_csv(OUT/"drift.csv").to_dict("records"),
+                "cluster_names":load("cluster_names.json"), "scores":json.loads(self.scores.to_json(orient="records")),
                 "clusters":self.clusters, "profile_fields":self.columns,
                 "cluster_metrics":pd.read_csv(OUT/"clustering.csv").round(4).to_dict("records")}
 
@@ -89,12 +128,23 @@ class Analysis:
             if not isinstance(name,str) or (task,name) not in self.models:
                 raise ValueError(f"Unknown {task} model.")
             selected[task] = name
-        threshold = bounded_number(body.get("threshold", .5), "threshold")
+        threshold = bounded_number(body.get("threshold", self.summary["threshold"]), "threshold")
         return selected, threshold
 
     def batch(self, body):
         selected, threshold = self.choices(body)
-        rows = read_csv(body["csv"]) if "csv" in body else body.get("rows")
+        meta = {}
+        if "csv_base64" in body:
+            try:
+                body["csv"] = base64.b64decode(body["csv_base64"],validate=True)
+            except (TypeError,ValueError):
+                raise ValueError("Invalid CSV upload.") from None
+        if "csv" in body:
+            if isinstance(body["csv"], (str, bytes)) and len(body["csv"])>1000000:
+                raise ValueError("File exceeds 1 MB.")
+            rows, meta = read_csv(body["csv"])
+        else:
+            rows = body.get("rows")
         if not isinstance(rows,list) or not 1 <= len(rows) <= LIMIT:
             raise ValueError(f"Provide between 1 and {LIMIT} records.")
         parsed, indices, output = [], [], []
@@ -103,15 +153,19 @@ class Analysis:
             output.append(result)
             try:
                 if not isinstance(row,dict):
-                    raise ValueError("Each row must be a record.")
+                    raise ValueError("Check the number of columns in this row." if meta else "Each row must be a record.")
+                if not meta:
+                    row = {normalize(k):v for k,v in row.items()}
                 clean, notes = validated(row,self.summary["known"])
                 parsed.append(clean)
                 indices.append(index)
                 result["notes"] = ", ".join(notes)
             except ValueError as error:
                 result["error"] = str(error)
+        response = dict(models=selected,threshold=threshold,results=output,
+                        total=len(rows),passed=len(parsed),failed=len(rows)-len(parsed),**meta)
         if not parsed:
-            raise ValueError(output[0]["error"])
+            return response
         x = features(pd.DataFrame(parsed))
         demand = self.models["energy",selected["energy"]].predict(x)
         probability = self.models["long_stay",selected["long_stay"]].predict_proba(x)[:,1]
@@ -121,7 +175,13 @@ class Analysis:
                        long_stay=bool(prob >= threshold))
             if kwh < 0 or kwh > 100:
                 row["notes"] = (row["notes"] + " Forecast outside plausible range. Review model and inputs.").strip()
-        return dict(models=selected,threshold=threshold,results=output)
+        if len(rows)==1 and selected["long_stay"]=="logistic":
+            model = self.models["long_stay","logistic"]
+            base, effects = explain_logistic(model, np.asarray(self.summary["logistic_center"]), x)
+            contrib = effects.iloc[0].sort_values(key=abs,ascending=False)
+            response["explanation"] = dict(base=base, factors=contrib.head(3).to_dict(),
+                                           other=float(contrib.iloc[3:].sum()))
+        return response
 
     def threshold(self,body):
         selected, cutoff = self.choices(body)
@@ -190,21 +250,32 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length",0))
-            if not 0 < length <= 1000000:
-                raise ValueError("Submit a JSON body up to 1 MB.")
+            if not 0 < length <= 1400000:
+                raise ValueError("Submit a JSON body up to 1.4 MB.")
             body = json.loads(self.rfile.read(length))
             if not isinstance(body,dict):
                 raise ValueError("Request must be a JSON object.")
+            if "csv_base64" in body and isinstance(body["csv_base64"], str) and len(body["csv_base64"])>1333336:
+                raise ValueError("File exceeds 1 MB.")
             self.reply(routes[self.path](body))
         except (ValueError, csv.Error, OverflowError) as exc:
             self.reply({"error": str(exc)},status=400)
+
+
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port",type=int,default=8000)
     args = parser.parse_args()
-    with threadpool_limits(limits=2), ThreadingHTTPServer(("127.0.0.1",args.port),Handler) as server:
+    try:
+        local = LocalServer(("127.0.0.1",args.port),Handler)
+    except OSError:
+        print(f"Port {args.port} is in use, run app.py --port 8001", file=sys.stderr)
+        sys.exit(1)
+    with threadpool_limits(limits=2), local as server:
         server.analysis = Analysis()
         print(f"Open http://127.0.0.1:{args.port}/",flush=True)
         try:

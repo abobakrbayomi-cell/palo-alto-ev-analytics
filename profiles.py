@@ -40,7 +40,7 @@ def cluster(data, output):
     centers = data.groupby(labels["k-means++"]).mean()
     names = []
     for c in centers.itertuples():
-        volume = "Quiet" if c.sessions < 70 else "Busy" if c.sessions >= 160 else "Steady"
+        volume = "Quiet" if c.sessions < 70 else "Light" if c.sessions < 100 else "Busy" if c.sessions >= 160 else "Steady"
         peak = max(("morning","afternoon","evening"),key=lambda key:getattr(c,key+"_share"))
         mix = "mixed ports" if c.level_2_share<.94 else "weekend tilt" if c.weekend_share>=.28 else "weekday tilt" if c.weekend_share<.20 else "balanced week"
         names.append(f"{volume} {peak}s · {mix}")

@@ -91,7 +91,7 @@ def prepare(raw):
         "plug_type": unique["Plug Type"], "latitude": pd.to_numeric(unique["Latitude"]),
         "longitude": pd.to_numeric(unique["Longitude"]), "weekday": start.dt.day_name(),
         "hour_sin": np.sin(phase), "hour_cos": np.cos(phase),
-        "weekend": (start.dt.weekday >= 5).astype(int),
+        "weekend": (start.dt.day_of_week >= 5).astype(int),
         "connected_min": total.dt.total_seconds() / 60,
         "charging_min": charging.dt.total_seconds() / 60,
         "energy_kwh": energy, "over_two_hours": (total > pd.Timedelta(hours=2)).astype(int),

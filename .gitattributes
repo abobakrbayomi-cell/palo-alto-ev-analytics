@@ -1,0 +1,5 @@
+examples/messy/*.csv -text
+*.joblib binary
+*.npz binary
+*.pdf binary
+*.ipynb text eol=lf

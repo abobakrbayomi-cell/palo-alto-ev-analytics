@@ -1,6 +1,7 @@
 """Shared feature contract and trainable transformations for plug-in predictions."""
 from datetime import datetime
 import math
+import re
 
 import numpy as np
 import pandas as pd
@@ -29,7 +30,7 @@ def features(frame):
     result["weekday"] = dates.day_name()
     result["hour_sin"] = np.sin(radians)
     result["hour_cos"] = np.cos(radians)
-    result["weekend"] = (dates.weekday >= 5).astype(float)
+    result["weekend"] = (dates.day_of_week >= 5).astype(float)
     for column in CATEGORIES:
         result[column] = result[column].astype(object).where(result[column].notna(), np.nan)
     return result
@@ -38,14 +39,44 @@ def features(frame):
 def validated(row, known):
     """Parse individual API and CSV records using the same rules."""
     values = {key: str(row[key]).strip() if row.get(key) is not None else "" for key in RAW}
-    try:
-        start = datetime.strptime(values["start_local"].replace("T", " "), "%Y-%m-%d %H:%M")
-        if not 2000 <= start.year <= 2100:
-            raise ValueError
-    except ValueError:
-        raise ValueError("Use a valid California date and time, YYYY-MM-DD HH:MM (2000–2100).") from None
-    values["start_local"] = start
     notes = []
+    stamp = values["start_local"].replace("T", " ")
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%m/%d/%Y %H:%M",
+                "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %I:%M %p", "%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            start = datetime.strptime(stamp, fmt)
+            break
+        except ValueError:
+            continue
+    else:
+        raise ValueError("Use a valid California date and time, e.g. 2019-04-08 09:15.")
+    if " " not in fmt:
+        notes.append("date only, assumed 00:00")
+    if not 2011 <= start.year <= 2020:
+        notes.append("date outside 2011–2020")
+    values["start_local"] = start
+    for key in HISTORY:
+        value = str(row.get(key) if row.get(key) is not None else "").strip()
+        if not value:
+            values[key] = np.nan
+            continue
+        try:
+            number = float(value)
+        except (ValueError, OverflowError):
+            raise ValueError(f"{key} must be numeric.") from None
+        if not math.isfinite(number) or number < 0:
+            raise ValueError(f"{key} must be finite and non-negative.")
+        if key == "driver_sessions" and not number.is_integer():
+            raise ValueError("driver_sessions must be a whole number.")
+        if key in ("driver_long_rate","local_driver") and number > 1:
+            raise ValueError(f"{key} must be between 0 and 1.")
+        if key.endswith("kwh") and number > 200:
+            raise ValueError(f"{key} cannot exceed 200 kWh.")
+        if number > 1e9:
+            raise ValueError(f"{key} exceeds the supported numeric range.")
+        values[key] = number
+    if any(pd.isna(values[key]) for key in HISTORY):
+        notes.append("missing driver fields imputed")
     for key, limit in [("latitude", 90), ("longitude", 180)]:
         if not values[key]:
             values[key] = np.nan
@@ -61,6 +92,10 @@ def validated(row, known):
         if not known[key][0] <= number <= known[key][1]:
             notes.append(f"{key} outside training area")
     for key in RAW[1:5]:
+        if key == "port_number" and re.fullmatch(r"\d+\.0+", values[key]):
+            values[key] = values[key].split(".")[0]
+        choices = {v.casefold():v for v in known[key]}
+        values[key] = choices.get(values[key].casefold(), values[key])
         if len(values[key]) > 100:
             raise ValueError(f"{key} exceeds 100 characters.")
         if not values[key]:

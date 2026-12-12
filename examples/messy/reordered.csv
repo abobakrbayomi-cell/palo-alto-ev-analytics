@@ -1,0 +1,2 @@
+local_driver,driver_last_kwh,driver_mean_minutes,driver_long_rate,driver_mean_kwh,driver_sessions,longitude,latitude,plug_type,port_number,port_type,station,start_local
+1,14,168,0.78,12.5,18,-122.162308,37.446613,J1772,1,Level 2,BRYANT #1,2019-04-08 09:15
