@@ -1,5 +1,5 @@
 200 /api/overview OK
-200 / 4464 bytes
+200 / 4517 bytes
 200 /style.css 3005 bytes
 200 /app.js 9642 bytes
 200 /charts/0 18662 bytes
