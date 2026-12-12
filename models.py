@@ -41,8 +41,11 @@ def validated(row, known):
     values = {key: str(row[key]).strip() if row.get(key) is not None else "" for key in RAW}
     notes = []
     stamp = values["start_local"].replace("T", " ")
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%m/%d/%Y %H:%M",
-                "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %I:%M %p", "%Y-%m-%d", "%m/%d/%Y"):
+    # Year-last dates use US order when both interpretations are possible.
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d",
+                "%Y/%m/%d %H:%M", "%Y/%m/%d %H:%M:%S", "%Y/%m/%d",
+                "%m/%d/%Y %H:%M", "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %I:%M %p",
+                "%m/%d/%Y", "%m-%d-%Y %H:%M", "%d-%m-%Y %H:%M"):
         try:
             start = datetime.strptime(stamp, fmt)
             break
@@ -50,6 +53,8 @@ def validated(row, known):
             continue
     else:
         raise ValueError("Use a valid California date and time, e.g. 2019-04-08 09:15.")
+    if fmt.startswith("%m") and start.day <= 12 and start.day != start.month:
+        notes.append("ambiguous date read as month/day")
     if " " not in fmt:
         notes.append("date only, assumed 00:00")
     if not 2011 <= start.year <= 2020:
@@ -119,8 +124,9 @@ def pipeline(model, scaling="standard", imputation="constant", encoding="onehot"
     if linear:
         # Station dummies overlap coordinates, and weekday determines weekend.
         numbers = [k for k in numbers if k not in ("latitude", "longitude", "weekend")]
-    prep = ColumnTransformer([("numeric", num, numbers),
-                              ("category", cat, CATEGORIES[:4] if basic else CATEGORIES)])
+    blocks = [("numeric", num, numbers)] if numbers else []
+    blocks.append(("category", cat, CATEGORIES[:4] if basic else CATEGORIES))
+    prep = ColumnTransformer(blocks)
     return Pipeline([("prep", prep), ("model", model)])
 
 

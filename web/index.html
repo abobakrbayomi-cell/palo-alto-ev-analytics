@@ -21,7 +21,7 @@
 <h2 id="label">Enter a session</h2><div class="track"><div id="bar"></div></div>
 <p id="chance">Estimate the chance of staying over two hours.</p><p id="notes"></p>
 <div id="why"></div><footer id="mae"></footer></article></div></section>
-<section hidden><article><h2>Process a session file</h2><p>Upload UTF-8 or Windows-1252 CSV files. Use the seven original headers in any order and optionally add six driver fields. Commas, semicolons and tabs work. Limit 2,000 rows and 1 MB. Omit personal identifiers.</p>
+<section hidden><article><h2>Process a session file</h2><p>Upload UTF-8 or Windows-1252 CSV files. Use the seven original headers in any order and optionally add six driver fields. Commas, semicolons and tabs work. Dates such as 08/04/2019 are read as month/day (US). Limit 2,000 rows and 1 MB. Omit personal identifiers.</p>
 <div class="actions"><button id="sample" class="primary">Run sample</button><a href="/sample.csv" download="sessions.csv">Download sample</a><input type="file" id="upload" accept=".csv"><button id="save" disabled>Export results ↓</button></div>
 <p id="counts" role="status"></p><div id="batch"></div></article></section>
 <section hidden><div class="grid pair"><article><h2>Model performance</h2><select id="period"><option value="2019">2019 · test year</option><option value="2020">2020 · shift check</option></select><div id="scores"></div><footer>Tables use <span id="fixed"></span> from validation. Lower MAE and higher AUC are better. Stars mark validation choices.</footer></article>

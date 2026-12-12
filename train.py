@@ -28,6 +28,7 @@ from ev_data import PRIVATE, get_data, prepare, development_folds, station_month
 from models import pipeline, features, CappedRegressor, SEED, RAW
 
 OUT = Path(__file__).resolve().parent / "results"
+ALPHAS = [0.01, 0.1, 1, 10, 100, 1000]
 TASKS = {"energy": "energy_kwh", "long_stay": "over_two_hours"}
 
 
@@ -72,9 +73,9 @@ def candidates(task):
     }
     if task == "energy":
         options["linear"] = (pipeline(simple, linear=True), {})
-        options["ridge"] = (pipeline(Ridge()), {"model__alpha":[.1,1.,10.]})
+        options["ridge"] = (pipeline(Ridge(), linear=True), {"model__alpha": ALPHAS})
     else:
-        options["logistic"] = (pipeline(simple), {"model__alpha":[.1,1.,10.]})
+        options["logistic"] = (pipeline(simple), {"model__alpha": ALPHAS})
     return options
 
 
@@ -98,24 +99,45 @@ def predict(model, x, task):
 
 
 def ablations(x, energy, labels, folds):
-    reference = pipeline(Ridge())
-    cases = {"Reference": reference,
-             "E01 indicator": pipeline(Ridge(), indicator=True),
-             "E01 mode port": pipeline(Ridge(), imputation="most_frequent"),
-             "E02 IQR": CappedRegressor(reference),
-             "E02 Z-score": CappedRegressor(reference,"z"),
-             "E03 none": pipeline(Ridge(), scaling="none"),
-             "E03 minmax": pipeline(Ridge(), scaling="minmax"),
-             "E04 original": pipeline(Ridge(), basic=True),
-             "E04 time": pipeline(Ridge(), history=False),
-             "E04 select 12": pipeline(make_pipeline(SelectKBest(f_regression,k=12), Ridge())),
-             "E05 PCA": pipeline(Ridge(), pca=True),
-             "Encoding ordinal": pipeline(Ridge(), encoding="ordinal")}
+    def ridge_case(**kwargs):
+        # Coordinates duplicate station dummies and caused extrapolation at unseen stations.
+        return pipeline(Ridge(), linear=True, **kwargs)
+
+    reference = ridge_case()
+    cases = {
+        "Reference": reference,
+        "E01 indicator": ridge_case(indicator=True),
+        "E01 mode port": ridge_case(imputation="most_frequent"),
+        "E02 IQR": CappedRegressor(reference),
+        "E02 Z-score": CappedRegressor(reference, "z"),
+        "E03 none": ridge_case(scaling="none"),
+        "E03 minmax": ridge_case(scaling="minmax"),
+        # Original context is categorical only: station, port type, port number and plug.
+        "E04 original": ridge_case(basic=True),
+        "E04 time": ridge_case(history=False),
+        "E04 select 12": pipeline(make_pipeline(SelectKBest(f_regression, k=12), Ridge()), linear=True),
+        "E05 PCA": ridge_case(pca=True),
+        "Encoding ordinal": ridge_case(encoding="ordinal"),
+    }
+    # Historical controls are diagnostic only. Neither is eligible for selection.
+    diagnostic = pd.DataFrame({
+        "year": range(2014, 2014 + len(folds)),
+        "unseen_station_rows": [
+            (~x.station.iloc[va].isin(x.station.iloc[tr])).sum() for tr, va in folds
+        ],
+    })
     records, dims = [], []
     for name, model in cases.items():
         result = cross_validate(model, x, energy, cv=folds, scoring="neg_mean_absolute_error",
                                 return_estimator=True, error_score="raise")
         scores = -result["test_score"]
+        if name in ("Reference", "E05 PCA"):
+            kind = "pca" if name == "E05 PCA" else "standard"
+            old = pipeline(Ridge(), linear=False, pca=(kind == "pca"))
+            old_cv = cross_validate(old, x, energy, cv=folds, scoring="neg_mean_absolute_error",
+                                    error_score="raise")
+            diagnostic[kind + "_with_coordinates"] = -old_cv["test_score"]
+            diagnostic[kind + "_linear"] = scores
         record = dict(case=name, mae=scores.mean(), std=scores.std())
         errors = {"history":[], "port":[]}
         for i,(fitted, (_, val)) in enumerate(zip(result["estimator"], folds)):
@@ -131,6 +153,7 @@ def ablations(x, energy, labels, folds):
             record[key+"_gaps"]=len(vals)
             record[key+"_gap_mae"]=np.mean(vals)
         records.append(record)
+    diagnostic.to_csv(OUT/"ridge_coordinates.csv", index=False)
     pd.DataFrame(records).to_csv(OUT/"preprocessing.csv",index=False)
     pd.DataFrame(dims).to_csv(OUT/"pca.csv",index=False)
     stores=[]
@@ -226,6 +249,14 @@ def main():
             results=[]
             for search in searches:
                 search.fit(x,y)
+            if name in {"ridge", "logistic"}:
+                # Extend a boundary winner once, using only the same development folds.
+                alpha = searches[0].best_params_["model__alpha"]
+                if alpha in (ALPHAS[0], ALPHAS[-1]):
+                    extra = alpha / 10 if alpha == ALPHAS[0] else alpha * 10
+                    extension = GridSearchCV(estimator, {"model__alpha": [extra]}, **opts)
+                    searches.append(extension.fit(x, y))
+            for search in searches:
                 cv=search.cv_results_
                 for i,params in enumerate(cv["params"]):
                     results.append(dict(task=task,model=name,params=json.dumps(params,sort_keys=True),

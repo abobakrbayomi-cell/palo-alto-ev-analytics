@@ -61,6 +61,8 @@ def read_csv(text):
     for values in reader:
         if not values or (len(values)==1 and not values[0].strip()):
             continue
+        if len(values) > len(headers) and not any(v.strip() for v in values[len(headers):]):
+            values = values[:len(headers)]
         cells.append(values[:len(headers)] + [""] * max(0,len(headers)-len(values)))
         rows.append(dict(zip(headers, values)) if len(values)==len(headers) else None)
         if len(rows)>LIMIT:

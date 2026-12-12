@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from models import validated
 from app import Analysis, Handler, LocalServer, OUT, ROOT, read_csv
 
 DIR = ROOT/"examples"/"messy"
@@ -45,7 +46,7 @@ def upload(api,name,status=200):
     return api({"csv_base64":content},status)
 
 
-EQUIVALENT = ["excel","seconds","iso","case","headers","semicolon","tab",
+EQUIVALENT = ["seconds","iso","case","headers","semicolon","tab",
               "extra","blank_lines","bom_crlf","reordered","windows1252"]
 WARNINGS = {"date_only":"00:00", "outside_year":"outside 2011", "unknown":"unseen station",
             "outside_area":"outside training area", "legacy":"driver fields imputed"}
@@ -54,11 +55,50 @@ MESSY = {"all_invalid":(0,["valid California","valid California"]),
          "missing":(1,["valid California"]),
          "extremes":(1,["200 kWh","longitude"]),
          "mixed":(2,["latitude","valid California","driver_long_rate"])}
+DATE_CASES = {
+    "excel": ["2019-04-08 09:15:00"],
+    "slash_dates": ["2019-04-08 09:15:00","2019-04-08 09:15:30","2019-04-08 00:00:00"],
+    "dash_dates": ["2019-04-23 09:15:00","2019-04-23 09:15:00","2019-04-04 09:15:00"],
+    "ambiguous_date": ["2019-08-04 00:00:00","2019-08-04 09:15:00","2019-08-04 09:15:00"],
+}
+TRAILING = {"trailing_comma", "trailing_value"}
 BAD = {"missing_header":"Missing columns","duplicate":"duplicate"}
 
 
 def test_fixture_coverage():
-    assert {f.stem for f in DIR.glob("*.csv")} == set(EQUIVALENT)|WARNINGS.keys()|MESSY.keys()|BAD.keys()
+    assert {f.stem for f in DIR.glob("*.csv")} == set(EQUIVALENT)|WARNINGS.keys()|MESSY.keys()|BAD.keys()|DATE_CASES.keys()|TRAILING
+
+
+@pytest.mark.parametrize("name,expected", DATE_CASES.items())
+def test_date_variants(request_api, name, expected):
+    source, _ = read_csv((DIR/(name+".csv")).read_bytes())
+    known = json.loads((OUT/"summary.json").read_text())["known"]
+    result = upload(request_api, name)
+    assert result["passed"] == len(expected) and result["failed"] == 0
+    for raw, stamp, row in zip(source, expected, result["results"], strict=True):
+        clean, _ = validated(raw, known)
+        assert str(clean["start_local"]) == stamp
+        assert ("ambiguous date read as month/day" in row["notes"]) == (name in {"excel","ambiguous_date"})
+        assert ("assumed 00:00" in row["notes"]) == stamp.endswith("00:00:00")
+        ref = request_api({"rows":[dict(raw, start_local=stamp)]})["results"][0]
+        for key in ("energy_kwh","probability","long_stay"):
+            assert row[key] == ref[key]
+
+
+@pytest.mark.parametrize("name", sorted(TRAILING))
+def test_trailing_columns(request_api, name):
+    result = upload(request_api, name)
+    assert result["total"] == 2
+    assert all(len(r) == len(result["headers"]) for r in result["cells"])
+    first, second = result["results"]
+    assert first["row"] == 1 and second["row"] == 2
+    assert "energy_kwh" in first
+    if name == "trailing_comma":
+        assert result["passed"] == 2 and result["failed"] == 0
+        assert second == dict(first,row=2)
+    else:
+        assert result["passed"] == result["failed"] == 1
+        assert "number of columns" in second["error"] and "probability" not in second
 
 
 @pytest.mark.parametrize("name",EQUIVALENT)
