@@ -15,7 +15,10 @@ URL = "https://data.paloalto.gov/datasets/194693-electric-vehicle-charging-stati
 CHECKSUM = "e65f5f5d3861cdd6bf3da2de97aabe590d7708e001db1532202eec52081ba82c"
 ZONE = "America/Los_Angeles"
 CATEGORICAL = ["station", "port_type", "port_number", "plug_type", "weekday"]
-NUMERIC = ["latitude", "longitude", "hour_sin", "hour_cos", "weekend"]
+PRIVATE = ["User ID", "Driver Postal Code", "Postal Code"]
+HISTORY = ["driver_sessions", "driver_mean_kwh", "driver_long_rate",
+           "driver_mean_minutes", "driver_last_kwh", "local_driver"]
+NUMERIC = ["latitude", "longitude", "hour_sin", "hour_cos", "weekend"] + HISTORY
 TARGETS = ["energy_kwh", "over_two_hours"]
 
 
@@ -93,8 +96,45 @@ def prepare(raw):
         "charging_min": charging.dt.total_seconds() / 60,
         "energy_kwh": energy, "over_two_hours": (total > pd.Timedelta(hours=2)).astype(int),
     })
-    clean = data.loc[keep].sort_values("start", kind="stable").reset_index(drop=True)
-    return clean, flags
+    clean = data.loc[keep].join(unique[PRIVATE]).sort_values("start", kind="stable").reset_index(drop=True)
+    return driver_history(clean), flags
+
+
+def driver_history(frame):
+    """Strict as-of join against cumulative snapshots in completion order.
+
+    Only one snapshot per eligible row is needed even for nested overlaps.
+    The most recent eligible START defines the previous session.
+    """
+    df = frame.sort_values("start", kind="stable").reset_index(drop=True)
+    ids = df["User ID"].astype("string").str.strip().replace("", pd.NA)
+    def zip5(key):
+        return df[key].astype("string").str.strip().str.extract(
+            r"^(\d{5})(?:-\d{4}|\.0+)?$", expand=False)
+    df["local_driver"] = zip5("Driver Postal Code").eq(zip5("Postal Code")).astype("Float64").astype(float)
+    for key in HISTORY[:-1]:
+        df[key] = np.nan
+    cols = ["start", "end", "energy_kwh", "connected_min", "over_two_hours"]
+    valid = df.loc[ids.notna(), cols].copy()
+    if valid.empty:
+        return df
+    valid["account"] = ids.loc[valid.index]
+    valid["row"] = valid.index
+    events = valid.sort_values("end", kind="stable").copy()
+    group = events.groupby("account", sort=False)
+    events["driver_sessions"] = count = group.cumcount() + 1
+    for key, outcome in zip(HISTORY[1:4], ["energy_kwh", "over_two_hours", "connected_min"]):
+        events[key] = group[outcome].cumsum() / count
+    events["driver_last_kwh"] = df.energy_kwh.to_numpy()[group.row.cummax().to_numpy()]
+    matched = pd.merge_asof(valid[["start", "row", "account"]],
+                            events[["end", "account"] + HISTORY[:-1]],
+                            by="account", left_on="start", right_on="end",
+                            direction="backward", allow_exact_matches=False)
+    # Each matched end is the MAXIMUM end in its cumulative prefix.
+    assert (matched.end.isna() | (matched.end < matched.start)).all()
+    assert matched.end.isna().equals(matched.driver_sessions.isna())
+    df.loc[matched.row, HISTORY[:-1]] = matched[HISTORY[:-1]].to_numpy(dtype=float)
+    return df
 
 
 def station_months(sessions):

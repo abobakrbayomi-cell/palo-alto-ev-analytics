@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pandas as pd
+from ev_data import HISTORY, NUMERIC
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import PCA
@@ -15,12 +16,14 @@ from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder, S
 SEED = 47
 RAW = ["start_local", "station", "port_type", "port_number", "plug_type", "latitude", "longitude"]
 CATEGORIES = ["station", "port_type", "port_number", "plug_type", "weekday"]
-NUMBERS = ["latitude", "longitude", "hour_sin", "hour_cos", "weekend"]
+NUMBERS = NUMERIC
 
 
 def features(frame):
     """Convert validated local timestamps to calendar variables, with no learned state."""
-    result = frame[RAW[1:]].copy()
+    result = frame.reindex(columns=RAW[1:] + HISTORY).copy()
+    for key in HISTORY:
+        result[key] = pd.to_numeric(result[key], errors="raise").astype(float)
     dates = frame["start_local"].dt
     radians = (dates.hour * 60 + dates.minute) * (2 * np.pi / 1440)
     result["weekday"] = dates.day_name()
@@ -69,28 +72,36 @@ def validated(row, known):
 
 
 def pipeline(model, scaling="standard", imputation="constant", encoding="onehot",
-             basic=False, pca=False):
+             basic=False, pca=False, indicator=False, history=True, linear=False):
     encoder = (OneHotEncoder(handle_unknown="ignore", sparse_output=False)
                if encoding == "onehot" else OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1))
     cat = Pipeline([("missing", SimpleImputer(strategy=imputation, fill_value="Unknown")),
                     ("encode", encoder)])
     scale = {"standard": StandardScaler(), "minmax": MinMaxScaler(), "none": "passthrough"}[scaling]
-    num = Pipeline([("missing", SimpleImputer(strategy="median")), ("scale", scale),
+    num = Pipeline([("missing", SimpleImputer(strategy="median", add_indicator=indicator, keep_empty_features=True)), ("scale", scale),
                     ("reduce", PCA(n_components=0.95, svd_solver="full") if pca else "passthrough")])
-    prep = ColumnTransformer([("numeric", num, NUMBERS[:2] if basic else NUMBERS),
+    numbers = NUMBERS[:2] if basic else NUMBERS if history else NUMBERS[:5]
+    if linear:
+        # Station dummies overlap coordinates, and weekday determines weekend.
+        numbers = [k for k in numbers if k not in ("latitude", "longitude", "weekend")]
+    prep = ColumnTransformer([("numeric", num, numbers),
                               ("category", cat, CATEGORIES[:4] if basic else CATEGORIES)])
     return Pipeline([("prep", prep), ("model", model)])
 
 
 class CappedRegressor(RegressorMixin, BaseEstimator):
     """E02 sensitivity check. The upper fence is learned from training labels only."""
-    def __init__(self, estimator):
+    def __init__(self, estimator, rule="iqr"):
+        self.rule = rule
         self.estimator = estimator
 
     def fit(self, X, y):
         low, high = np.quantile(y, [.25, .75])
-        self.fence_ = high + 1.5 * (high - low)
-        self.estimator_ = clone(self.estimator).fit(X, np.minimum(y, self.fence_))
+        if self.rule == "iqr":
+            self.bounds_ = (-np.inf, high + 1.5 * (high - low))
+        else:
+            self.bounds_ = (y.mean() - 3*y.std(), y.mean() + 3*y.std())
+        self.estimator_ = clone(self.estimator).fit(X, np.clip(y, *self.bounds_))
         return self
 
     def predict(self, X):
