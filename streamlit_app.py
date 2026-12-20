@@ -1,6 +1,7 @@
 """Community Cloud demo, using the fitted pipelines and checks from the local app."""
 import csv
 import io
+import math
 import os
 from datetime import date, time
 
@@ -91,7 +92,13 @@ def forecast(options):
 
 
 def protect(value):
+    """Escape spreadsheet formulas but keep numbers such as -122.16 intact (matches web/app.js)."""
     if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        try:
+            if math.isfinite(float(value)):
+                return value
+        except ValueError:
+            pass
         return "'" + value
     return value
 
